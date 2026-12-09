@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  BrainCircuit,
+  TrendingUp,
+  TrendingDown,
+  RefreshCw,
+  AlertCircle,
+  CalendarDays,
+  Activity,
+  BarChart3,
+} from "lucide-react";
+
+import {
+  getLatestPredictions,
+  type LatestPredictionsResponse,
+  type HorizonPrediction,
+} from "../services/marketApi";
+
+function formatDate(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatTimestamp(value: string) {
+  return new Date(value).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+function PredictionCard({
+  title,
+  prediction,
+}: {
+  title: string;
+  prediction: HorizonPrediction;
+}) {
+  const isUp = prediction.direction === "UP";
+  const DirectionIcon = isUp ? TrendingUp : TrendingDown;
+
+  return (
+    <div className="rounded-xl border border-slate-800 bg-[#101A2A] p-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm text-slate-400">{title}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {prediction.description}
+          </p>
+        </div>
+
+        <div
+          className={`rounded-lg p-3 ${
+            isUp ? "bg-emerald-500/10" : "bg-red-500/10"
+          }`}
+        >
+          <DirectionIcon
+            size={24}
+            className={isUp ? "text-emerald-400" : "text-red-400"}
+          />
+        </div>
+      </div>
+
+      <div className="mt-7 flex items-center gap-3">
+        <h2
+          className={`text-3xl font-bold ${
+            isUp ? "text-emerald-400" : "text-red-400"
+          }`}
+        >
+          {prediction.direction}
+        </h2>
+        <span className="text-sm text-slate-500">
+          Predicted direction
+        </span>
+      </div>
+
+      <div className="mt-7 space-y-4">
+        <div>
+          <div className="mb-2 flex justify-between text-sm">
+            <span className="text-emerald-400">Probability UP</span>
+            <span className="font-semibold text-white">
+              {(prediction.probability_up * 100).toFixed(2)}%
+            </span>
+          </div>
+
+          <div className="h-2 overflow-hidden rounded-full bg-slate-700">
+            <div
+              className="h-full rounded-full bg-emerald-400"
+              style={{
+                width: `${prediction.probability_up * 100}%`,
+              }}
+            />
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 flex justify-between text-sm">
+            <span className="text-red-400">Probability DOWN</span>
+            <span className="font-semibold text-white">
+              {(prediction.probability_down * 100).toFixed(2)}%
+            </span>
+          </div>
+
+          <div className="h-2 overflow-hidden rounded-full bg-slate-700">
+            <div
+              className="h-full rounded-full bg-red-400"
+              style={{
+                width: `${prediction.probability_down * 100}%`,
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-7 border-t border-slate-800 pt-4">
+        <p className="text-xs text-slate-500">Selected model</p>
+        <p className="mt-1 font-medium text-white">
+          {prediction.model}
+        </p>
+      </div>
+
+      {prediction.imputed_features.length > 0 && (
+        <div className="mt-4 rounded-lg bg-amber-500/10 p-3">
+          <p className="text-xs text-amber-300">
+            Missing input values handled by model preprocessing:
+          </p>
+          <p className="mt-1 break-words text-xs text-slate-400">
+            {prediction.imputed_features.join(", ")}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Predictions() {
+  const [data, setData] = useState<LatestPredictionsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadPredictions = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const result = await getLatestPredictions();
+      setData(result);
+    } catch (err) {
+      console.error("Prediction API error:", err);
+      setError(
+        "Unable to load predictions. Check that the backend is running and try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPredictions();
+  }, [loadPredictions]);
+
+  if (loading && !data) {
+    return (
+      <div className="flex min-h-[400px] flex-col items-center justify-center text-slate-400">
+        <RefreshCw className="mb-4 animate-spin text-purple-400" size={32} />
+        <p>Loading AI predictions...</p>
+      </div>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <div className="rounded-xl border border-red-500/20 bg-[#101A2A] p-8 text-center">
+        <AlertCircle className="mx-auto mb-3 text-red-400" size={32} />
+        <h2 className="text-lg font-semibold text-white">
+          Prediction service unavailable
+        </h2>
+        <p className="mt-2 text-sm text-slate-400">{error}</p>
+        <button
+          onClick={loadPredictions}
+          className="mt-5 rounded-lg bg-purple-500 px-5 py-2 text-sm font-semibold text-white hover:bg-purple-600"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <div className="flex items-center gap-3">
+            <BrainCircuit className="text-purple-400" size={30} />
+            <h1 className="text-2xl font-bold text-white">
+              AI Predictions
+            </h1>
+          </div>
+          <p className="mt-2 text-sm text-slate-400">
+            Machine learning forecasts for COMEX gold futures.
+          </p>
+        </div>
+
+        <button
+          onClick={loadPredictions}
+          disabled={loading}
+          className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+        >
+          <RefreshCw
+            size={16}
+            className={loading ? "animate-spin" : ""}
+          />
+          Refresh
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-300">
+          Refresh failed. Showing the last successfully loaded predictions.
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="rounded-xl border border-slate-800 bg-[#101A2A] p-5">
+          <div className="flex items-center gap-2 text-slate-400">
+            <BarChart3 size={18} />
+            <span className="text-sm">Gold Futures Close</span>
+          </div>
+          <p className="mt-4 text-2xl font-bold text-white">
+            ${data.market_data.gold_close.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            GC=F · Yahoo Finance
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-[#101A2A] p-5">
+          <div className="flex items-center gap-2 text-slate-400">
+            <Activity size={18} />
+            <span className="text-sm">US Dollar Index (DXY)</span>
+          </div>
+          <p className="mt-4 text-2xl font-bold text-white">
+            {data.market_data.dxy_close.toFixed(3)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Model input · Yahoo Finance
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-[#101A2A] p-5">
+          <div className="flex items-center gap-2 text-slate-400">
+            <CalendarDays size={18} />
+            <span className="text-sm">Prediction As Of</span>
+          </div>
+          <p className="mt-4 text-xl font-bold text-white">
+            {formatDate(data.prediction_as_of)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Latest historical market data
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <h2 className="mb-4 text-lg font-semibold text-white">
+          Gold Price Direction Forecast
+        </h2>
+
+        <div className="grid gap-5 lg:grid-cols-2">
+          <PredictionCard
+            title="Next Trading Day"
+            prediction={data.predictions.next_day}
+          />
+
+          <PredictionCard
+            title="Next 5 Trading Sessions"
+            prediction={data.predictions.next_week}
+          />
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-800 bg-[#101A2A] p-5">
+        <h3 className="font-semibold text-white">
+          Model Information
+        </h3>
+
+        <p className="mt-2 text-sm leading-6 text-slate-400">
+          These models predict the direction of COMEX gold futures (GC=F),
+          using historical gold prices, DXY and US economic indicators.
+          They do not predict the direction of the US Dollar Index.
+        </p>
+
+        <p className="mt-3 text-sm leading-6 text-amber-300">
+          {data.model_note}
+        </p>
+
+        <div className="mt-4 border-t border-slate-800 pt-3">
+          <p className="text-xs text-slate-500">
+            Last prediction generated: {formatTimestamp(data.generated_at)}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

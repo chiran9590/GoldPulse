@@ -1,0 +1,7 @@
+{
+  "status": "failed",
+  "last_attempt_at": "2026-12-09T01:45:56.630310+00:00",
+  "last_successful_at": null,
+  "message": "No data returned for GC=F",
+  "failed_at": "2026-12-09T01:45:56.689064+00:00"
+}

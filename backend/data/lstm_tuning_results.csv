@@ -1,0 +1,3 @@
+horizon,model,cv_roc_auc,cv_roc_auc_std,cv_balanced_accuracy,cv_balanced_accuracy_std,best_parameters,best_epochs,final_epoch,final_validation_loss
+next_day,lstm,0.5225698456875502,0.030716559746959044,0.510495017335762,0.01088765759762648,"{""sequence_length"": 60, ""hidden_size"": 64, ""num_layers"": 2, ""dropout"": 0.2, ""learning_rate"": 0.001, ""batch_size"": 32}",1,3,0.6945482492446899
+next_week,lstm,0.5414244876476435,0.03296606838764798,0.527028151662361,0.018825037898848113,"{""sequence_length"": 60, ""hidden_size"": 64, ""num_layers"": 1, ""dropout"": 0.1, ""learning_rate"": 0.0005, ""batch_size"": 64}",1,1,0.6917541027069092
