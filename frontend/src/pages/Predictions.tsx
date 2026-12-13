@@ -12,6 +12,8 @@ import {
 
 import {
   getLatestPredictions,
+  startPredictionRefresh,
+  getPredictionRefreshStatus,
   type LatestPredictionsResponse,
   type HorizonPrediction,
 } from "../services/marketApi";
@@ -139,6 +141,8 @@ export default function Predictions() {
   const [data, setData] = useState<LatestPredictionsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState("");
 
   const loadPredictions = useCallback(async () => {
     try {
@@ -154,6 +158,59 @@ export default function Predictions() {
       );
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const refreshPredictions = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      setError("");
+      setRefreshMessage("Starting data refresh...");
+
+      const started = await startPredictionRefresh();
+
+      if (started.status === "failed") {
+        throw new Error(started.message);
+      }
+
+      setRefreshMessage("Downloading Gold, DXY and economic data...");
+
+      const maxAttempts = 600;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        await new Promise(resolve => window.setTimeout(resolve, 3000));
+
+        const status = await getPredictionRefreshStatus();
+
+        if (status.status === "success") {
+          setRefreshMessage("Refresh completed. Loading new predictions...");
+
+          const result = await getLatestPredictions();
+          setData(result);
+          setRefreshMessage("Predictions updated successfully.");
+          return;
+        }
+
+        if (status.status === "failed") {
+          throw new Error(status.message || "Data refresh failed");
+        }
+
+        setRefreshMessage(
+          status.message || "Downloading data and generating predictions..."
+        );
+      }
+
+      throw new Error("Refresh is taking too long. Check the backend status.");
+    } catch (err) {
+      console.error("Prediction refresh error:", err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to refresh predictions."
+      );
+      setRefreshMessage("");
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -206,17 +263,28 @@ export default function Predictions() {
         </div>
 
         <button
-          onClick={loadPredictions}
-          disabled={loading}
+          onClick={refreshPredictions}
+          disabled={loading || refreshing}
           className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
         >
           <RefreshCw
             size={16}
-            className={loading ? "animate-spin" : ""}
+            className={loading || refreshing ? "animate-spin" : ""}
           />
-          Refresh
+          {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </div>
+
+      {refreshMessage && (
+        <div className="rounded-lg border border-purple-500/20 bg-purple-500/10 p-3 text-sm text-purple-300">
+          <div className="flex items-center gap-2">
+            {refreshing && (
+              <RefreshCw size={16} className="animate-spin" />
+            )}
+            {refreshMessage}
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-300">

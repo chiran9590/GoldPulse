@@ -1,5 +1,5 @@
-
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import type { UTCTimestamp } from "lightweight-charts";
 import MarketChart from "./MarketChart";
 import RelativePerformanceChart from "./RelativePerformanceChart";
@@ -38,94 +38,83 @@ function LiveMarkets() {
   const [interval, setInterval] = useState<60 | 240>(60);
   const [gold, setGold] = useState<MarketChartState>(initialState);
   const [dxy, setDxy] = useState<MarketChartState>(initialState);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadMarkets = useCallback(async () => {
+    setRefreshing(true);
+
+    setGold((previous) => ({ ...previous, loading: true, error: "" }));
+    setDxy((previous) => ({ ...previous, loading: true, error: "" }));
+
+    const hours = interval === 60 ? 24 : 48;
+
+    const [goldResult, dxyResult] = await Promise.allSettled([
+      getGoldCandles(interval, hours),
+      getDXYCandles(interval, hours),
+    ]);
+
+    if (goldResult.status === "fulfilled") {
+      const response = goldResult.value;
+
+      setGold({
+        data: response.candles.map((candle) => ({
+          time: candle.time as UTCTimestamp,
+          open: candle.open,
+          high: candle.high,
+          low: candle.low,
+          close: candle.close,
+        })),
+        loading: false,
+        error: "",
+        coverage: response.coverage_seconds,
+        updatedAt: response.data_state.as_of,
+        status: response.data_state.status,
+      });
+    } else {
+      setGold((previous) => ({
+        ...previous,
+        loading: false,
+        error: "Unable to load Gold market data.",
+      }));
+    }
+
+    if (dxyResult.status === "fulfilled") {
+      const response = dxyResult.value;
+
+      setDxy({
+        data: response.candles.map((candle) => ({
+          time: candle.time as UTCTimestamp,
+          open: candle.open,
+          high: candle.high,
+          low: candle.low,
+          close: candle.close,
+        })),
+        loading: false,
+        error: "",
+        coverage: response.coverage_seconds,
+        updatedAt: response.data_state.as_of,
+        status: response.data_state.status,
+      });
+    } else {
+      setDxy((previous) => ({
+        ...previous,
+        loading: false,
+        error: "Unable to load DXY market data.",
+      }));
+    }
+
+    setRefreshing(false);
+  }, [interval]);
 
   useEffect(() => {
-    let active = true;
-
-    const loadGold = async () => {
-      try {
-        const response = await getGoldCandles(
-          interval,
-          interval === 60 ? 24 : 48
-        );
-
-        if (!active) return;
-
-        setGold({
-          data: response.candles.map((candle) => ({
-            time: candle.time as UTCTimestamp,
-            open: candle.open,
-            high: candle.high,
-            low: candle.low,
-            close: candle.close,
-          })),
-          loading: false,
-          error: "",
-          coverage: response.coverage_seconds,
-          updatedAt: response.data_state.as_of,
-          status: response.data_state.status,
-        });
-      } catch {
-        if (!active) return;
-
-        setGold((previous) => ({
-          ...previous,
-          loading: false,
-          error: "Unable to load Gold market data.",
-        }));
-      }
-    };
-
-    const loadDXY = async () => {
-      try {
-        const response = await getDXYCandles(
-          interval,
-          interval === 60 ? 24 : 48
-        );
-
-        if (!active) return;
-
-        setDxy({
-          data: response.candles.map((candle) => ({
-            time: candle.time as UTCTimestamp,
-            open: candle.open,
-            high: candle.high,
-            low: candle.low,
-            close: candle.close,
-          })),
-          loading: false,
-          error: "",
-          coverage: response.coverage_seconds,
-          updatedAt: response.data_state.as_of,
-          status: response.data_state.status,
-        });
-      } catch {
-        if (!active) return;
-
-        setDxy((previous) => ({
-          ...previous,
-          loading: false,
-          error: "Unable to load DXY market data.",
-        }));
-      }
-    };
-
-    setGold((previous) => ({ ...previous, loading: true }));
-    setDxy((previous) => ({ ...previous, loading: true }));
-
-    loadGold();
-    loadDXY();
+    loadMarkets();
 
     const timer = window.setInterval(() => {
-      loadGold();
-      loadDXY();
+      loadMarkets();
     }, 60000);
 
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [interval]);
+    return () => window.clearInterval(timer);
+  }, [loadMarkets]);
 
   const getDescription = (market: MarketChartState, source: string) => {
     if (market.loading) return "Loading market data...";
@@ -153,11 +142,11 @@ function LiveMarkets() {
         <div>
           <h2 className="text-xl font-bold text-white">Live Markets</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Gold market data and US Dollar Index
+            Gold futures (COMEX) and US Dollar Index
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setInterval(60)}
             className={`rounded-lg px-4 py-2 text-sm ${
@@ -179,18 +168,30 @@ function LiveMarkets() {
           >
             4 Hours
           </button>
+
+          <button
+            onClick={loadMarkets}
+            disabled={refreshing}
+            className="flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+          >
+            <RefreshCw
+              size={16}
+              className={refreshing ? "animate-spin" : ""}
+            />
+            Refresh
+          </button>
         </div>
       </div>
 
       <div className="space-y-5">
         <div className="grid gap-5 xl:grid-cols-2">
           <MarketChart
-            symbol="XAU/USD"
-            title="Gold Spot Price"
+            symbol="GC=F"
+            title="COMEX Gold Futures"
             color="#eab308"
             data={gold.data}
             statusLabel={getStatus(gold)}
-            description={getDescription(gold, "XAUS")}
+            description={getDescription(gold, "Yahoo Finance")}
           />
 
           <MarketChart

@@ -247,7 +247,7 @@ export default function RelativePerformanceChart({
 
       <div className="mb-4 flex flex-wrap gap-6">
         <div>
-          <p className="text-xs text-slate-400">Gold (XAU/USD)</p>
+          <p className="text-xs text-slate-400">Gold (GC=F Futures)</p>
           <p className="mt-1 font-semibold text-yellow-400">
             {goldChange > 0 ? "+" : ""}
             {goldChange.toFixed(2)}%

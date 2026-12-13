@@ -195,3 +195,28 @@ export const getLatestPredictions =
     const response = await API.get("/api/predictions/latest");
     return response.data;
   };
+
+export interface PredictionRefreshStatus {
+  status: "idle" | "running" | "success" | "failed" | "unknown";
+  message: string;
+  prediction_as_of?: string;
+  generated_at?: string;
+  last_attempt_at?: string;
+  last_successful_at?: string | null;
+  failed_at?: string;
+  gold_close?: number;
+  dxy_close?: number;
+  macro_rows?: number;
+  feature_rows?: number;
+}
+
+export const startPredictionRefresh = async () => {
+  const response = await API.post("/api/predictions/refresh");
+  return response.data as PredictionRefreshStatus;
+};
+
+export const getPredictionRefreshStatus =
+  async (): Promise<PredictionRefreshStatus> => {
+    const response = await API.get("/api/predictions/refresh-status");
+    return response.data;
+  };

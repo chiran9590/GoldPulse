@@ -111,7 +111,7 @@ function App() {
               </span>
             </div>
             <span className="text-xs text-slate-500">
-              Gold: XAUS · DXY: Yahoo Finance
+              Gold: Yahoo Finance (GC=F) · DXY: Yahoo Finance
             </span>
           </div>
 
@@ -122,7 +122,7 @@ function App() {
                 Market Snapshot
               </h3>
               <span className="text-xs text-slate-500">
-                Live feeds to be integrated
+                Market data feeds
               </span>
             </div>
 
@@ -136,8 +136,8 @@ function App() {
                       <Zap size={22} />
                     </div>
                     <div>
-                      <h4 className="font-semibold text-white">Gold / USD</h4>
-                      <p className="text-xs text-slate-500">XAU/USD · Spot Gold</p>
+                      <h4 className="font-semibold text-white">COMEX Gold Futures</h4>
+                      <p className="text-xs text-slate-500">GC=F · Gold Futures</p>
                     </div>
                   </div>
                   <span className="rounded-md bg-slate-700/60 px-2 py-1 text-xs text-slate-400">
