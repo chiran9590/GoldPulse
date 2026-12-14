@@ -29,6 +29,7 @@ _cache = {
     "last_gdelt_request": 0.0,
     "gdelt_retry_after": 0.0,
     "gdelt_error": None,
+    "rss_retry_after": 0.0,
     "rss_error": None,
 }
 

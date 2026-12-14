@@ -7,7 +7,9 @@ import pandas as pd
 
 from app.ml.data_collection import main as collect_data
 from app.ml.feature_engineering import main as build_features
-from app.services.prediction_service import get_latest_predictions
+from app.ml.news_collection import main as collect_news
+from app.services.prediction_service import generate_predictions_from_local_data
+from app.services.supabase_service import save_daily_state
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "data"
@@ -118,8 +120,18 @@ def main():
         print("\nSTEP 3: Validating datasets")
         market_data = validate_datasets()
 
-        print("\nSTEP 4: Generating predictions")
-        predictions = get_latest_predictions()
+        print("\nSTEP 4: Collecting news articles")
+        news_result = None
+        news_error = None
+
+        try:
+            news_result = collect_news()
+        except Exception as exc:
+            news_error = str(exc)
+            print("NEWS COLLECTION WARNING:", news_error)
+
+        print("\nSTEP 5: Generating predictions")
+        predictions = generate_predictions_from_local_data()
 
         completed_time = utc_now()
 
@@ -133,8 +145,20 @@ def main():
             "dxy_close": market_data["dxy_close"],
             "macro_rows": market_data["macro_rows"],
             "feature_rows": market_data["feature_rows"],
-            "message": "Refresh completed successfully",
+            "news_status": "success" if news_result else "failed",
+            "news_count": news_result["count"] if news_result else 0,
+            "news_fetched_at": news_result["fetched_at"] if news_result else None,
+            "news_sources": news_result["sources"] if news_result else [],
+            "news_error": news_error,
+            "message": "Refresh completed successfully" if news_result else "Market refresh succeeded; news collection failed",
         })
+
+        save_daily_state(
+            prediction_as_of=predictions["prediction_as_of"],
+            predictions=predictions,
+            refresh_status=status,
+            news=news_result,
+        )
 
         save_status(status)
 

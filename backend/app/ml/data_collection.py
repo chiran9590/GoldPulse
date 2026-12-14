@@ -69,7 +69,8 @@ def fetch_fred_series(series_id):
         )
         if response.status_code != 200:
             print(
-                f"FRED request failed for {series_id}: HTTP {response.status_code}",
+                f"FRED request failed for {series_id}: "
+                f"HTTP {response.status_code} - {response.text}",
                 flush=True,
             )
             raise RuntimeError(
@@ -111,7 +112,11 @@ def fetch_fred_series(series_id):
                         CPI_START_DATE if series_id == "CPIAUCSL" else START_DATE
                     ),
                     "realtime_start": start.strftime("%Y-%m-%d"),
-                    "realtime_end": chunk_end.strftime("%Y-%m-%d"),
+                    "realtime_end": (
+                        "9999-12-31"
+                        if chunk_end >= end
+                        else chunk_end.strftime("%Y-%m-%d")
+                    ),
                     "output_type": 4,
                     "sort_order": "asc",
                     "limit": 100000,
@@ -120,7 +125,8 @@ def fetch_fred_series(series_id):
             )
             if response.status_code != 200:
                 print(
-                    f"FRED request failed for {series_id}: HTTP {response.status_code}",
+                    f"FRED request failed for {series_id}: "
+                    f"HTTP {response.status_code} - {response.text}",
                     flush=True,
                 )
                 raise RuntimeError(
