@@ -170,6 +170,10 @@ export interface HorizonPrediction {
   probability_up: number;
   probability_down: number;
   imputed_features: string[];
+  top_features: {
+    feature: string;
+    importance: number;
+  }[];
 }
 
 export interface LatestPredictionsResponse {
@@ -208,6 +212,11 @@ export interface PredictionRefreshStatus {
   dxy_close?: number;
   macro_rows?: number;
   feature_rows?: number;
+  news_status?: string;
+  news_count?: number;
+  news_fetched_at?: string;
+  news_sources?: string[];
+  news_error?: string | null;
 }
 
 export const startPredictionRefresh = async () => {
@@ -218,5 +227,75 @@ export const startPredictionRefresh = async () => {
 export const getPredictionRefreshStatus =
   async (): Promise<PredictionRefreshStatus> => {
     const response = await API.get("/api/predictions/refresh-status");
+    return response.data;
+  };
+
+export interface HistoricalPatternMatch {
+  rank: number;
+  date: string;
+  distance: number;
+  cpi_staleness_days: number | null;
+  unemployment_staleness_days: number | null;
+  macro_freshness: "Fresh" | "Moderately stale" | "Stale" | "Unknown";
+  historical_direction: "UP" | "DOWN";
+  next_day_return_pct: number | null;
+  next_week_return_pct: number | null;
+}
+
+export interface HistoricalHorizonAnalysis {
+  description: string;
+  match_count: number;
+  up_count: number;
+  down_count: number;
+  up_frequency: number;
+  average_return_pct: number | null;
+  median_return_pct: number | null;
+  distance_diagnostics: {
+    average_match_distance: number | null;
+    median_match_distance: number | null;
+    worst_match_distance: number | null;
+    relative_match_distance: number | null;
+  };
+  matches: HistoricalPatternMatch[];
+}
+
+export interface HistoricalPatternResponse {
+  status: string;
+  analysis_as_of: string;
+  generated_at: string;
+  instrument: string;
+  instrument_name: string;
+  historical_analysis: {
+    "Next session": HistoricalHorizonAnalysis;
+    "Next five sessions": HistoricalHorizonAnalysis;
+  };
+  disclaimer: string;
+}
+
+export const getLatestPatternAnalysis =
+  async (): Promise<HistoricalPatternResponse> => {
+    const response = await API.get("/api/patterns/latest");
+    return response.data;
+  };
+
+export interface PatternRefreshStatus {
+  status: "idle" | "running" | "success" | "failed";
+  stage?: string;
+  message: string;
+  analysis_as_of?: string;
+  generated_at?: string;
+  last_attempt_at?: string;
+  last_successful_at?: string | null;
+  failed_at?: string;
+}
+
+export const startPatternRefresh = async () => {
+  const response = await API.post("/api/patterns/refresh");
+  return response.data as PatternRefreshStatus;
+};
+
+export const getPatternRefreshStatus =
+  async (): Promise<PatternRefreshStatus> => {
+    const response = await API.get("/api/patterns/refresh-status");
     return response.data;
   };

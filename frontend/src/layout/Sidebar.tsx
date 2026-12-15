@@ -7,6 +7,7 @@ import {
   Newspaper,
   Sparkles,
   BrainCircuit,
+  History,
   Settings,
 } from "lucide-react";
 
@@ -17,6 +18,7 @@ const navigation = [
   { name: "Global News", path: "/news", icon: Newspaper },
   { name: "AI Market Insights", path: "/insights", icon: Sparkles },
   { name: "AI Predictions", path: "/predictions", icon: BrainCircuit },
+  { name: "Historical Patterns", path: "/patterns", icon: History },
 ];
 
 export default function Sidebar() {

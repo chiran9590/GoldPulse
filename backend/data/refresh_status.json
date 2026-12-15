@@ -1,7 +1,21 @@
 {
-  "status": "failed",
-  "last_attempt_at": "2026-12-09T01:45:56.630310+00:00",
-  "last_successful_at": null,
-  "message": "No data returned for GC=F",
-  "failed_at": "2026-12-09T01:45:56.689064+00:00"
+  "status": "success",
+  "last_attempt_at": "2026-12-15T09:53:51.589826+00:00",
+  "last_successful_at": "2026-12-15T09:54:38.166500+00:00",
+  "message": "Refresh completed successfully",
+  "prediction_as_of": "2026-12-15",
+  "generated_at": "2026-12-15T09:54:38.165989+00:00",
+  "gold_close": 3720.300048828125,
+  "dxy_close": 106.03199768066406,
+  "macro_rows": 6599,
+  "feature_rows": 6599,
+  "news_status": "success",
+  "news_count": 75,
+  "news_fetched_at": "2026-12-15T09:54:29.838608+00:00",
+  "news_sources": [
+    "Federal Reserve RSS",
+    "ECB RSS",
+    "BOE RSS"
+  ],
+  "news_error": null
 }

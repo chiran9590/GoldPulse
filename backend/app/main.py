@@ -8,6 +8,7 @@ from app.routes.economic import router as economic_router
 from app.routes.news import router as news_router
 from app.routes.predictions import router as predictions_router
 from app.routes.training import router as training_router
+from app.routes.patterns import router as patterns_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -28,6 +29,7 @@ app.include_router(economic_router)
 app.include_router(news_router)
 app.include_router(predictions_router)
 app.include_router(training_router)
+app.include_router(patterns_router)
 
 
 @app.get("/")

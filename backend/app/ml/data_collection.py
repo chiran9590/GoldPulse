@@ -1,8 +1,9 @@
+
 from pathlib import Path
 import httpx
 import pandas as pd
 import yfinance as yf
-from pandas.tseries.offsets import BDay, DateOffset
+from pandas.tseries.offsets import BDay
 from app.config import settings
 
 FRED_URL = "https://api.stlouisfed.org/fred/series/observations"
@@ -51,63 +52,61 @@ def download_market_data(ticker, prefix):
     return data
 
 
+def fred_request(series_id, params):
+    response = httpx.get(
+        FRED_URL,
+        params={
+            "series_id": series_id,
+            "api_key": settings.fred_api_key,
+            "file_type": "json",
+            "limit": 100000,
+            **params,
+        },
+        timeout=60,
+    )
+
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"FRED request failed for {series_id}: "
+            f"HTTP {response.status_code} - {response.text}"
+        )
+
+    return pd.DataFrame(response.json()["observations"])
+
+
 def fetch_fred_series(series_id):
     print(f"Downloading FRED {series_id}...", flush=True)
-    frames = []
-    if series_id == "DGS10":
-        response = httpx.get(
-            FRED_URL,
-            params={
-                "series_id": series_id,
-                "api_key": settings.fred_api_key,
-                "file_type": "json",
-                "observation_start": START_DATE,
-                "sort_order": "asc",
-                "limit": 100000,
-            },
-            timeout=60,
+
+    if series_id in {"DGS10", "VIXCLS"}:
+        frame = fred_request(
+            series_id,
+            {"observation_start": START_DATE},
         )
-        if response.status_code != 200:
-            print(
-                f"FRED request failed for {series_id}: "
-                f"HTTP {response.status_code} - {response.text}",
-                flush=True,
-            )
-            raise RuntimeError(
-                f"FRED request failed for {series_id}: "
-                f"HTTP {response.status_code}"
-            )
-        frame = pd.DataFrame(response.json()["observations"])
+
         frame = frame[["date", "value"]].copy()
-        frame["date"] = pd.to_datetime(
-            frame["date"]
-        ).astype("datetime64[ns]")
-        frame["value"] = pd.to_numeric(
-            frame["value"],
-            errors="coerce",
-        )
+        frame["date"] = pd.to_datetime(frame["date"])
+        frame["value"] = pd.to_numeric(frame["value"], errors="coerce")
         frame = frame.dropna(subset=["value"])
         frame = frame.sort_values("date")
-        frame["release_date"] = frame["date"].copy()
-        frame = frame.rename(columns={
-            "date": "observation_date",
-        })
+        frame["release_date"] = frame["date"]
+        frame = frame.rename(columns={"date": "observation_date"})
+
     else:
+        frames = []
         start = pd.Timestamp(
             CPI_START_DATE if series_id == "CPIAUCSL" else START_DATE
         )
         end = pd.Timestamp.today().normalize()
+
         while start <= end:
             chunk_end = min(
                 start + pd.DateOffset(years=3) - pd.Timedelta(days=1),
                 end,
             )
-            response = httpx.get(
-                FRED_URL,
-                params={
-                    "series_id": series_id,
-                    "api_key": settings.fred_api_key,
-                    "file_type": "json",
+
+            chunk = fred_request(
+                series_id,
+                {
                     "observation_start": (
                         CPI_START_DATE if series_id == "CPIAUCSL" else START_DATE
                     ),
@@ -119,80 +118,123 @@ def fetch_fred_series(series_id):
                     ),
                     "output_type": 4,
                     "sort_order": "asc",
-                    "limit": 100000,
                 },
-                timeout=60,
             )
-            if response.status_code != 200:
-                print(
-                    f"FRED request failed for {series_id}: "
-                    f"HTTP {response.status_code} - {response.text}",
-                    flush=True,
-                )
-                raise RuntimeError(
-                    f"FRED request failed for {series_id}: HTTP {response.status_code}"
-                )
-            chunk = pd.DataFrame(response.json()["observations"])
+
             frames.append(chunk)
             start = chunk_end + pd.Timedelta(days=1)
+
         frame = pd.concat(frames, ignore_index=True)
         frame = frame[["date", "realtime_start", "value"]].copy()
-        frame["date"] = pd.to_datetime(frame["date"]).astype("datetime64[ns]")
-        frame["realtime_start"] = pd.to_datetime(frame["realtime_start"]).astype("datetime64[ns]")
+        frame["date"] = pd.to_datetime(frame["date"])
+        frame["realtime_start"] = pd.to_datetime(frame["realtime_start"])
         frame["value"] = pd.to_numeric(frame["value"], errors="coerce")
         frame = frame.dropna(subset=["value", "realtime_start"])
         frame = frame.sort_values(["realtime_start", "date"])
-        frame = frame.rename(columns={
-            "date": "observation_date",
-            "realtime_start": "release_date",
-        })
+        frame = frame.rename(
+            columns={
+                "date": "observation_date",
+                "realtime_start": "release_date",
+            }
+        )
+
     print(f"{series_id}: {len(frame)} records", flush=True)
     return frame
 
 
 def add_economic_features(market):
     result = market.reset_index()
-    result["date"] = pd.to_datetime(result["date"]).astype("datetime64[ns]")
+    result["date"] = pd.to_datetime(result["date"])
     result = result.sort_values("date")
+
     for feature, (series_id, frequency) in SERIES.items():
         observations = fetch_fred_series(series_id)
+
         if feature == "us_cpi":
             cpi = observations.sort_values("observation_date").copy()
             cpi_lookup = cpi.drop_duplicates(
                 "observation_date",
                 keep="first",
             ).set_index("observation_date")["value"]
+
             previous_dates = (
                 cpi["observation_date"] - pd.DateOffset(months=12)
             )
             previous_values = previous_dates.map(cpi_lookup)
+
             cpi["cpi_yoy"] = (
                 (cpi["value"] / previous_values) - 1
             ) * 100
+            cpi["cpi_yoy"] = cpi["cpi_yoy"].ffill()
             observations = cpi
+
         observations["available_date"] = (
             observations["release_date"] + BDay(1)
         )
+
         observations = observations.sort_values(
             ["available_date", "observation_date"]
         )
+
+        if feature == "nonfarm_payrolls":
+            observations = observations.sort_values("observation_date")
+            observations["us_employment_change"] = observations["value"].diff()
+
         observations = observations.rename(columns={"value": feature})
+
         columns = ["available_date", feature]
+
         if feature == "us_cpi":
-            columns.append("cpi_yoy")
+            observations["cpi_available_date"] = observations["available_date"]
+            columns.extend(["cpi_yoy", "cpi_available_date"])
+
+        if feature == "unemployment_rate":
+            observations["unemployment_available_date"] = observations["available_date"]
+            columns.append("unemployment_available_date")
+
+        if feature == "nonfarm_payrolls":
+            columns.append("us_employment_change")
+
         observations = observations[columns].rename(
             columns={"available_date": "date"}
         )
-        result = result.drop(
-            columns=["available_date"],
-            errors="ignore",
-        )
+
+        result["date"] = pd.to_datetime(result["date"]).astype("datetime64[ns]")
+        observations["date"] = pd.to_datetime(observations["date"]).astype("datetime64[ns]")
+
         result = pd.merge_asof(
             result.sort_values("date"),
             observations.sort_values("date"),
             on="date",
             direction="backward",
         )
+
+    for feature, series_id in [
+        ("vix_close", "VIXCLS"),
+    ]:
+        observations = fetch_fred_series(series_id)
+        observations = observations.sort_values("observation_date")
+        observations["available_date"] = (
+            observations["release_date"] + BDay(1)
+        )
+        observations = observations[
+            ["available_date", "value"]
+        ].rename(
+            columns={
+                "available_date": "date",
+                "value": feature,
+            }
+        )
+        result["date"] = pd.to_datetime(result["date"]).astype("datetime64[ns]")
+        observations["date"] = pd.to_datetime(observations["date"]).astype("datetime64[ns]")
+        result = pd.merge_asof(
+            result.sort_values("date"),
+            observations.sort_values("date"),
+            on="date",
+            direction="backward",
+        )
+
+
     return result.set_index("date")
 
 

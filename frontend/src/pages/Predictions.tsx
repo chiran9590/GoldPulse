@@ -16,6 +16,7 @@ import {
   getPredictionRefreshStatus,
   type LatestPredictionsResponse,
   type HorizonPrediction,
+  type PredictionRefreshStatus,
 } from "../services/marketApi";
 
 function formatDate(value: string) {
@@ -123,6 +124,37 @@ function PredictionCard({
         </p>
       </div>
 
+      <div className="mt-5 border-t border-slate-800 pt-4">
+        <h3 className="text-sm font-semibold text-white">
+          Most Important Model Features
+        </h3>
+        <p className="mt-1 text-xs text-slate-500">
+          Global feature importance · Not a daily causal explanation
+        </p>
+
+        <div className="mt-4 space-y-3">
+          {prediction.top_features?.map((item) => (
+            <div key={item.feature}>
+              <div className="mb-1 flex justify-between gap-3 text-xs">
+                <span className="capitalize text-slate-300">
+                  {item.feature.replace(/_/g, " ")}
+                </span>
+                <span className="text-purple-300">
+                  {(item.importance * 100).toFixed(2)}%
+                </span>
+              </div>
+
+              <div className="h-1.5 overflow-hidden rounded-full bg-slate-700">
+                <div
+                  className="h-full rounded-full bg-purple-400"
+                  style={{ width: `${item.importance * 100}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {prediction.imputed_features.length > 0 && (
         <div className="mt-4 rounded-lg bg-amber-500/10 p-3">
           <p className="text-xs text-amber-300">
@@ -143,6 +175,8 @@ export default function Predictions() {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState("");
+  const [refreshStatus, setRefreshStatus] =
+    useState<PredictionRefreshStatus | null>(null);
 
   const loadPredictions = useCallback(async () => {
     try {
@@ -181,12 +215,14 @@ export default function Predictions() {
         await new Promise(resolve => window.setTimeout(resolve, 3000));
 
         const status = await getPredictionRefreshStatus();
+        setRefreshStatus(status);
 
         if (status.status === "success") {
           setRefreshMessage("Refresh completed. Loading new predictions...");
 
           const result = await getLatestPredictions();
           setData(result);
+          await loadRefreshStatus();
           setRefreshMessage("Predictions updated successfully.");
           return;
         }
@@ -217,6 +253,23 @@ export default function Predictions() {
   useEffect(() => {
     loadPredictions();
   }, [loadPredictions]);
+
+  const loadRefreshStatus = useCallback(async () => {
+    try {
+      const status = await getPredictionRefreshStatus();
+      setRefreshStatus(status);
+    } catch (err) {
+      console.error("Refresh status error:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRefreshStatus();
+
+    const interval = window.setInterval(loadRefreshStatus, 30000);
+
+    return () => window.clearInterval(interval);
+  }, [loadRefreshStatus]);
 
   if (loading && !data) {
     return (
@@ -283,6 +336,78 @@ export default function Predictions() {
             )}
             {refreshMessage}
           </div>
+        </div>
+      )}
+
+      {refreshStatus && (
+        <div className="rounded-xl border border-slate-800 bg-[#101A2A] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-semibold text-white">
+                Data Update Status
+              </h3>
+              <p className="mt-1 text-sm text-slate-400">
+                {refreshStatus.message}
+              </p>
+            </div>
+
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                refreshStatus.status === "success"
+                  ? "bg-emerald-500/10 text-emerald-400"
+                  : refreshStatus.status === "running"
+                  ? "bg-blue-500/10 text-blue-400"
+                  : refreshStatus.status === "failed"
+                  ? "bg-red-500/10 text-red-400"
+                  : "bg-slate-700 text-slate-300"
+              }`}
+            >
+              {refreshStatus.status.toUpperCase()}
+            </span>
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="text-xs text-slate-500">Last Successful Refresh</p>
+              <p className="mt-1 text-sm font-medium text-white">
+                {refreshStatus.last_successful_at
+                  ? formatTimestamp(refreshStatus.last_successful_at)
+                  : "Not available"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-500">Market Data Date</p>
+              <p className="mt-1 text-sm font-medium text-white">
+                {refreshStatus.prediction_as_of
+                  ? formatDate(refreshStatus.prediction_as_of)
+                  : "Not available"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-500">News Collection</p>
+              <p className="mt-1 text-sm font-medium text-white">
+                {refreshStatus.news_status
+                  ? `${refreshStatus.news_status.toUpperCase()} · ${refreshStatus.news_count ?? 0} articles`
+                  : "Not available"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-500">Dataset Records</p>
+              <p className="mt-1 text-sm font-medium text-white">
+                {refreshStatus.feature_rows?.toLocaleString("en-IN") ?? "—"}
+              </p>
+              <p className="text-xs text-slate-500">Feature rows</p>
+            </div>
+          </div>
+
+          {refreshStatus.news_error && (
+            <p className="mt-4 text-xs text-amber-400">
+              News warning: {refreshStatus.news_error}
+            </p>
+          )}
         </div>
       )}
 

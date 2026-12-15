@@ -42,28 +42,35 @@ def load_model(filename):
 def predict_horizon(features, horizon):
     filename, model_name, description = MODEL_FILES[horizon]
     model = load_model(filename)
-
     expected_features = list(model.feature_names_in_)
     missing_columns = [
         column for column in expected_features
         if column not in features.columns
     ]
-
     if missing_columns:
         raise ValueError(f"Missing model features: {missing_columns}")
-
     input_data = features[expected_features]
     missing_values = [
         column for column in expected_features
         if pd.isna(input_data.iloc[0][column])
     ]
-
     probabilities = model.predict_proba(input_data)[0]
     classes = list(model.classes_)
-
     up_probability = float(probabilities[classes.index(1)])
     down_probability = float(probabilities[classes.index(0)])
-
+    estimator = model.named_steps["model"]
+    importances = sorted(
+        zip(expected_features, estimator.feature_importances_),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    top_features = [
+        {
+            "feature": feature,
+            "importance": round(float(importance), 4),
+        }
+        for feature, importance in importances[:5]
+    ]
     return {
         "horizon": horizon,
         "description": description,
@@ -72,6 +79,7 @@ def predict_horizon(features, horizon):
         "probability_up": round(up_probability, 4),
         "probability_down": round(down_probability, 4),
         "imputed_features": missing_values,
+        "top_features": top_features,
     }
 
 
