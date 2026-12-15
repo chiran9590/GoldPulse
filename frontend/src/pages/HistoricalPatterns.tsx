@@ -35,11 +35,9 @@ function formatReturn(value: number | null) {
 function HorizonCard({
   title,
   data,
-  experimental = false,
 }: {
   title: string;
   data: HistoricalHorizonAnalysis;
-  experimental?: boolean;
 }) {
   const diagnostics = data.distance_diagnostics;
 
@@ -55,46 +53,28 @@ function HorizonCard({
         </div>
       </div>
 
-      {experimental && (
-        <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-300">
-          Experimental · Historical context only · Not a reliable forecast
-        </div>
-      )}
+      <div className="mt-4 rounded-lg border border-purple-500/20 bg-purple-500/5 px-3 py-2 text-sm text-purple-300">
+        Target session: {data.target_session}
+      </div>
 
       <div className="mt-6 grid grid-cols-2 gap-4">
         <div>
           <p className="text-xs text-slate-500">Historical UP</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-400">
-            {data.up_count}
-          </p>
+          <p className="mt-1 text-2xl font-bold text-emerald-400">{data.up_count}</p>
         </div>
         <div>
           <p className="text-xs text-slate-500">Historical DOWN</p>
-          <p className="mt-1 text-2xl font-bold text-red-400">
-            {data.down_count}
-          </p>
+          <p className="mt-1 text-2xl font-bold text-red-400">{data.down_count}</p>
         </div>
         <div>
           <p className="text-xs text-slate-500">Average Return</p>
-          <p className={`mt-1 text-xl font-bold ${
-            data.average_return_pct === null
-              ? "text-slate-400"
-              : data.average_return_pct >= 0
-              ? "text-emerald-400"
-              : "text-red-400"
-          }`}>
+          <p className="mt-1 text-xl font-bold text-slate-200">
             {formatReturn(data.average_return_pct)}
           </p>
         </div>
         <div>
           <p className="text-xs text-slate-500">Median Return</p>
-          <p className={`mt-1 text-xl font-bold ${
-            data.median_return_pct === null
-              ? "text-slate-400"
-              : data.median_return_pct >= 0
-              ? "text-emerald-400"
-              : "text-red-400"
-          }`}>
+          <p className="mt-1 text-xl font-bold text-slate-200">
             {formatReturn(data.median_return_pct)}
           </p>
         </div>
@@ -125,8 +105,6 @@ function HorizonCard({
         <div className="grid grid-cols-2 gap-4">
           {[
             ["Average distance", diagnostics.average_match_distance],
-            ["Median distance", diagnostics.median_match_distance],
-            ["Worst distance", diagnostics.worst_match_distance],
             ["Relative distance", diagnostics.relative_match_distance],
           ].map(([label, value]) => (
             <div key={String(label)}>
@@ -138,8 +116,7 @@ function HorizonCard({
           ))}
         </div>
         <p className="mt-3 text-xs leading-5 text-slate-500">
-          Distance measures historical feature similarity. Lower values indicate
-          closer matches. These diagnostics are not confidence scores.
+          Lower distance indicates closer historical feature similarity. These are not confidence scores.
         </p>
       </div>
     </div>
@@ -242,8 +219,8 @@ export default function HistoricalPatterns() {
 
   if (!data) return null;
 
-  const nextSession = data.historical_analysis["Next session"];
-  const nextFive = data.historical_analysis["Next five sessions"];
+  const nextSession = data.historical_analysis["Next Trading Session"];
+  const nextDay = data.historical_analysis["Next Day"];
 
   return (
     <div className="space-y-6">
@@ -320,7 +297,7 @@ export default function HistoricalPatterns() {
             <span className="text-sm">Historical Matches</span>
           </div>
           <p className="mt-4 text-2xl font-bold text-white">
-            {nextSession.match_count + nextFive.match_count}
+            {nextSession.match_count + nextDay.match_count}
           </p>
           <p className="mt-1 text-xs text-slate-500">
             Across both analysis horizons
@@ -334,11 +311,7 @@ export default function HistoricalPatterns() {
         </h2>
         <div className="grid gap-5 lg:grid-cols-2">
           <HorizonCard title="Next Trading Session" data={nextSession} />
-          <HorizonCard
-            title="Next 5 Trading Sessions"
-            data={nextFive}
-            experimental
-          />
+          <HorizonCard title="Next Day" data={nextDay} />
         </div>
       </div>
 
@@ -349,7 +322,7 @@ export default function HistoricalPatterns() {
 
         {[
           { title: "Next Trading Session", data: nextSession },
-          { title: "Next 5 Trading Sessions", data: nextFive },
+          { title: "Next Day", data: nextDay },
         ].map((section) => (
           <div key={section.title} className="mb-7 last:mb-0">
             <h3 className="mb-3 font-medium text-purple-300">
@@ -362,11 +335,11 @@ export default function HistoricalPatterns() {
                   <tr className="border-b border-slate-700 text-xs text-slate-500">
                     <th className="px-3 py-3">Rank</th>
                     <th className="px-3 py-3">Historical Date</th>
+                    <th className="px-3 py-3">Session</th>
+                    <th className="px-3 py-3">Session Area</th>
                     <th className="px-3 py-3">Similarity Distance</th>
-                    <th className="px-3 py-3">Macro Freshness</th>
                     <th className="px-3 py-3">Direction</th>
-                    <th className="px-3 py-3">Next Day Return</th>
-                    <th className="px-3 py-3">Next 5 Sessions Return</th>
+                    <th className="px-3 py-3">Historical Return</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -380,28 +353,10 @@ export default function HistoricalPatterns() {
                       >
                         <td className="px-3 py-3">{match.rank}</td>
                         <td className="px-3 py-3">{formatDate(match.date)}</td>
+                        <td className="px-3 py-3">{match.session}</td>
+                        <td className="px-3 py-3">{match.session_area}</td>
                         <td className="px-3 py-3">
                           {match.distance.toFixed(4)}
-                        </td>
-                        <td className="px-3 py-3">
-                          <div>
-                            <span className={`font-medium ${
-                              match.macro_freshness === "Fresh"
-                                ? "text-emerald-400"
-                                : match.macro_freshness === "Moderately stale"
-                                ? "text-amber-400"
-                                : match.macro_freshness === "Unknown"
-                                ? "text-slate-400"
-                                : "text-red-400"
-                            }`}>
-                              {match.macro_freshness}
-                            </span>
-                            <p className="mt-1 text-xs text-slate-500">
-                              CPI: {match.cpi_staleness_days ?? "—"}d
-                              {" · "}
-                              Unemployment: {match.unemployment_staleness_days ?? "—"}d
-                            </p>
-                          </div>
                         </td>
                         <td className="px-3 py-3">
                           <span className={`inline-flex items-center gap-1 ${
@@ -414,10 +369,7 @@ export default function HistoricalPatterns() {
                           </span>
                         </td>
                         <td className="px-3 py-3">
-                          {formatReturn(match.next_day_return_pct)}
-                        </td>
-                        <td className="px-3 py-3">
-                          {formatReturn(match.next_week_return_pct)}
+                          {formatReturn(match.historical_return_pct)}
                         </td>
                       </tr>
                     );
@@ -437,10 +389,10 @@ export default function HistoricalPatterns() {
           {data.disclaimer}
         </p>
         <p className="mt-2 text-sm leading-6 text-slate-400">
-          Next-session matching is experimental. Five-session matching is
-          provided for historical context only because its validation did not
-          outperform the historical baseline reliably. Historical frequencies
-          are not calibrated probabilities or trading signals.
+          Next Trading Session and Next Day use separate historical session
+          targets. Next Day is measured from one Asian session start to the
+          following Asian session start. Historical frequencies are not
+          calibrated probabilities or trading signals.
         </p>
       </div>
     </div>

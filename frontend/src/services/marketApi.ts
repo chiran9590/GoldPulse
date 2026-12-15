@@ -233,17 +233,17 @@ export const getPredictionRefreshStatus =
 export interface HistoricalPatternMatch {
   rank: number;
   date: string;
+  session: string;
+  session_area: string;
   distance: number;
-  cpi_staleness_days: number | null;
-  unemployment_staleness_days: number | null;
-  macro_freshness: "Fresh" | "Moderately stale" | "Stale" | "Unknown";
   historical_direction: "UP" | "DOWN";
-  next_day_return_pct: number | null;
-  next_week_return_pct: number | null;
+  historical_return_pct: number | null;
 }
 
 export interface HistoricalHorizonAnalysis {
   description: string;
+  query_time_utc: string;
+  target_session: string;
   match_count: number;
   up_count: number;
   down_count: number;
@@ -252,8 +252,6 @@ export interface HistoricalHorizonAnalysis {
   median_return_pct: number | null;
   distance_diagnostics: {
     average_match_distance: number | null;
-    median_match_distance: number | null;
-    worst_match_distance: number | null;
     relative_match_distance: number | null;
   };
   matches: HistoricalPatternMatch[];
@@ -262,12 +260,13 @@ export interface HistoricalHorizonAnalysis {
 export interface HistoricalPatternResponse {
   status: string;
   analysis_as_of: string;
+  query_time_utc: string;
   generated_at: string;
   instrument: string;
   instrument_name: string;
   historical_analysis: {
-    "Next session": HistoricalHorizonAnalysis;
-    "Next five sessions": HistoricalHorizonAnalysis;
+    "Next Trading Session": HistoricalHorizonAnalysis;
+    "Next Day": HistoricalHorizonAnalysis;
   };
   disclaimer: string;
 }
