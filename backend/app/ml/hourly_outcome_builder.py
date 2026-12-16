@@ -77,22 +77,22 @@ def build_session_outcomes(hourly, features):
     return result
 
 
-def add_next_asia_day_target(result):
-    asia = result[result["session_name"] == "Asia"].copy()
-    asia = asia.sort_values("session_start_utc").reset_index(drop=True)
+def add_next_new_york_day_target(result):
+    new_york = result[result["session_name"] == "New York"].copy()
+    new_york = new_york.sort_values("session_start_utc").reset_index(drop=True)
 
-    asia["next_asia_start_utc"] = asia["session_start_utc"].shift(-1)
-    asia["next_asia_open"] = asia["session_open"].shift(-1)
+    new_york["next_new_york_start_utc"] = new_york["session_start_utc"].shift(-1)
+    new_york["next_new_york_open"] = new_york["session_open"].shift(-1)
 
-    asia["next_day_return_pct"] = (
-        asia["next_asia_open"] / asia["session_open"] - 1
+    new_york["next_day_return_pct"] = (
+        new_york["next_new_york_open"] / new_york["session_open"] - 1
     ) * 100
 
-    asia["next_day_up"] = (
-        asia["next_day_return_pct"] > 0
+    new_york["next_day_up"] = (
+        new_york["next_day_return_pct"] > 0
     ).astype("Int64")
 
-    return asia
+    return new_york
 
 
 def main():
@@ -104,24 +104,14 @@ def main():
     print("Building complete session outcomes...", flush=True)
     result = build_session_outcomes(hourly, features)
 
-    asia = add_next_asia_day_target(result)
+    new_york = add_next_new_york_day_target(result)
 
-    asia_columns = [
-        "session_name",
-        "session_date",
-        "session_start_utc",
-        "next_asia_start_utc",
-        "session_open",
-        "next_asia_open",
-        "next_day_return_pct",
-        "next_day_up",
-    ]
+    new_york_targets = new_york[
+        ["session_start_utc", "next_day_return_pct", "next_day_up"]
+    ].copy()
 
-    asia_targets = asia[asia_columns].copy()
     result = result.merge(
-        asia_targets[
-            ["session_start_utc", "next_day_return_pct", "next_day_up"]
-        ],
+        new_york_targets,
         on="session_start_utc",
         how="left",
     )
@@ -134,7 +124,7 @@ def main():
     print("\nSession counts:")
     print(result["session_name"].value_counts().to_string())
 
-    print("\nAsian next-day targets:", result["next_day_return_pct"].notna().sum())
+    print("\nNew York next-day targets:", result["next_day_return_pct"].notna().sum())
     print("\nMissing target values:")
     print(result[["session_return_pct", "next_day_return_pct"]].isna().sum())
 

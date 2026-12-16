@@ -390,8 +390,9 @@ export default function HistoricalPatterns() {
         </p>
         <p className="mt-2 text-sm leading-6 text-slate-400">
           Next Trading Session and Next Day use separate historical session
-          targets. Next Day is measured from one Asian session start to the
-          following Asian session start. Historical frequencies are not
+          targets. Both target New York sessions. Next Day is measured from one
+          New York session start to the following New York session start.
+          Historical frequencies are not
           calibrated probabilities or trading signals.
         </p>
       </div>

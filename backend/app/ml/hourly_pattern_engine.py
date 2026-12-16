@@ -67,33 +67,27 @@ for feature in [
     WEIGHTS[feature] = 1.2
 
 
-def next_session(reference):
-    sessions = [
-        ("Asia", "Asia/Tokyo", time(9, 0)),
-        ("London", "Europe/London", time(8, 0)),
-        ("New York", "America/New_York", time(8, 0)),
-    ]
+def next_new_york_session(reference):
+    ny_zone = ZoneInfo("America/New_York")
+    ny_reference = reference.astimezone(ny_zone)
 
-    candidates = []
+    for offset in range(8):
+        day = ny_reference.date() + timedelta(days=offset)
 
-    for name, zone, start_time in sessions:
-        local_reference = reference.astimezone(ZoneInfo(zone))
-        start_date = local_reference.date()
+        if day.weekday() >= 5:
+            continue
 
-        for offset in range(3):
-            day = start_date + timedelta(days=offset)
-            local_start = datetime.combine(
-                day, start_time, tzinfo=ZoneInfo(zone)
-            )
-            utc_start = local_start.astimezone(timezone.utc)
+        local_start = datetime.combine(
+            day,
+            time(8, 0),
+            tzinfo=ny_zone,
+        )
+        utc_start = local_start.astimezone(timezone.utc)
 
-            if utc_start > reference:
-                candidates.append((utc_start, name))
+        if utc_start > reference:
+            return utc_start
 
-    if not candidates:
-        raise ValueError("Could not determine the next trading session.")
-
-    return min(candidates, key=lambda item: item[0])
+    raise ValueError("No upcoming New York session found.")
 
 
 def calculate_distances(history, query):
@@ -223,47 +217,31 @@ def main():
             f"{age:.1f} days old."
         )
 
-    next_start, next_name = next_session(reference_time)
-
-    asia_zone = ZoneInfo("Asia/Tokyo")
-    asia_reference = reference_time.astimezone(asia_zone)
-    asia_candidates = []
-    for offset in range(3):
-        day = asia_reference.date() + timedelta(days=offset)
-        local_start = datetime.combine(
-            day,
-            time(9, 0),
-            tzinfo=asia_zone,
-        )
-        utc_start = local_start.astimezone(timezone.utc)
-        if utc_start > reference_time:
-            asia_candidates.append(utc_start)
-    next_asia_start = min(asia_candidates)
+    next_start = next_new_york_session(reference_time)
 
     print(f"Latest hourly candle: {latest_time}", flush=True)
-    print(f"Next session: {next_name} at {next_start}", flush=True)
-    print(f"Next Asia session: {next_asia_start}", flush=True)
+    print(f"Next New York session: {next_start}", flush=True)
+
+    new_york_history = outcomes[
+        outcomes["session_name"] == "New York"
+    ].copy()
 
     configurations = [
         {
             "horizon": "Next Trading Session",
-            "session_name": next_name,
+            "session_name": "New York",
             "target_start": next_start,
             "target": "session_return_pct",
             "direction": "session_up",
-            "history": outcomes[
-                outcomes["session_name"] == next_name
-            ].copy(),
+            "history": new_york_history.copy(),
         },
         {
             "horizon": "Next Day",
-            "session_name": "Asia",
-            "target_start": next_asia_start,
+            "session_name": "New York",
+            "target_start": next_start,
             "target": "next_day_return_pct",
             "direction": "next_day_up",
-            "history": outcomes[
-                outcomes["session_name"] == "Asia"
-            ].copy(),
+            "history": new_york_history.copy(),
         },
     ]
 
