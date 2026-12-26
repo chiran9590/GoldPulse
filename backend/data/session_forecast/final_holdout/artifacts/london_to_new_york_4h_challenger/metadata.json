@@ -1,0 +1,41 @@
+{
+  "name": "london_to_new_york_4h_challenger",
+  "timeframe": "4h",
+  "transition": "london_to_new_york",
+  "features": [
+    "4h_return_1",
+    "4h_return_4",
+    "4h_return_16",
+    "4h_return_96",
+    "4h_ema_20_distance",
+    "4h_ema_50_distance",
+    "4h_ema_200_distance",
+    "4h_rsi_14",
+    "4h_macd",
+    "4h_macd_signal",
+    "4h_macd_histogram",
+    "4h_atr_14_pct",
+    "4h_volatility_20",
+    "4h_volatility_96",
+    "4h_vwap_distance",
+    "4h_candle_body_pct",
+    "4h_candle_range_pct",
+    "4h_upper_wick_pct",
+    "4h_lower_wick_pct",
+    "4h_bullish_engulfing",
+    "4h_bearish_engulfing",
+    "4h_distance_from_high_20",
+    "4h_distance_from_low_20",
+    "4h_ema_200_distance__missing",
+    "input_session_name"
+  ],
+  "classes": [
+    "Bearish",
+    "Bullish",
+    "Sideways"
+  ],
+  "training_snapshots": 294239,
+  "test_target_sessions": 491,
+  "trained_through": "2024",
+  "test_period": "2025-2026"
+}

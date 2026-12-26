@@ -8,6 +8,7 @@ import {
   Sparkles,
   BrainCircuit,
   History,
+  ChartCandlestick,
   Settings,
 } from "lucide-react";
 
@@ -19,6 +20,7 @@ const navigation = [
   { name: "AI Market Insights", path: "/insights", icon: Sparkles },
   { name: "AI Predictions", path: "/predictions", icon: BrainCircuit },
   { name: "Historical Patterns", path: "/patterns", icon: History },
+  { name: "XAUUSD", path: "/xauusd", icon: ChartCandlestick },
 ];
 
 export default function Sidebar() {
