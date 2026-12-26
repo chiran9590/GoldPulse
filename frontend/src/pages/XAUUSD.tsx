@@ -102,8 +102,6 @@ export default function XAUUSD() {
 
   useEffect(() => {
     fetchForecast();
-    const interval = setInterval(fetchForecast, 60000);
-    return () => clearInterval(interval);
   }, []);
 
   const forecast = data ? Object.values(data.forecasts)[0] : undefined;
